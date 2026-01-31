@@ -1,7 +1,7 @@
 package com.example.literalura.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import tools.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class ConvierteDatos implements IConvierteDatos{
     private ObjectMapper mapper = new ObjectMapper();

@@ -1,8 +1,7 @@
 package com.example.literalura.principal;
 
-import com.example.literalura.model.Autor;
-import com.example.literalura.model.DatosLibro;
-import com.example.literalura.model.Libro;
+import com.example.literalura.model.*;
+import com.example.literalura.model.DatosRespuesta;
 import com.example.literalura.repositorio.AutorRepositorio;
 import com.example.literalura.repositorio.LibroRepositorio;
 import com.example.literalura.service.ConsumoAPI;
@@ -10,6 +9,7 @@ import com.example.literalura.service.ConvierteDatos;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Scanner;
 
 public class Principal {
@@ -20,6 +20,11 @@ public class Principal {
     private LibroRepositorio repositorio;
     private AutorRepositorio repositorioAutor;
     private List<Libro> libros = new ArrayList<>();
+
+    public Principal(LibroRepositorio repositorio, AutorRepositorio repositorioAutor){
+        this.repositorio = repositorio;
+        this.repositorioAutor = repositorioAutor;
+    }
 
     public void muestraElMenu(){
         var opcion = -1;
@@ -63,16 +68,34 @@ public class Principal {
 
     private DatosLibro getDatosLibro(){
         System.out.println("Ingrese el titulo del libro que desea buscar:");
-        teclado.nextLine();
-        var tituloLibro = teclado.nextLine();
+        var tituloLibro = teclado.nextLine().trim();
         var json = consumoAPI.obtenerDatos(URL_BASE + "?search=" + tituloLibro.replace(" ", "%20"));
-        var datosLibros = convierteDatos.obtenerDatos(json, DatosLibro.class);
-        return datosLibros;
+
+        var respuesta = convierteDatos.obtenerDatos(json, DatosRespuesta.class);
+
+        if (respuesta == null || respuesta.resultados() == null || respuesta.resultados().isEmpty()) {
+            System.out.println("No se encontraron resultados para: " + tituloLibro);
+            return null;
+        }
+
+        return respuesta.resultados().get(0);
     }
 
     private void buscarLibroPorTitulo(){
         DatosLibro datos = getDatosLibro();
+        if (datos == null) {
+            return;
+        }
+
+        // Verificar si el libro ya existe en la base de datos
+        Optional<Libro> libroExistente = repositorio.findByIdentificador(datos.identificador());
+        if (libroExistente.isPresent()) {
+            System.out.println("El libro ya existe en la base de datos: " + libroExistente.get().getTitulo());
+            return;
+        }
+
         Libro libro = new Libro(datos);
+
         List<Autor> autoresGuardados = new ArrayList<>();
         for(Autor autor : libro.getAutores()){
             Autor autorExistente = repositorioAutor.findByNombreContainsIgnoreCase(autor.getNombre());
@@ -108,7 +131,7 @@ public class Principal {
     private void listarLibrosPorIdioma(){
         System.out.println("Ingresa el codigo de idioma (ej: en, es, fr): ");
         String idioma = teclado.nextLine();
-        List<Libro> libros = repositorio.findByIdiomaContainsIgnoreCase(idioma);
+        List<Libro> libros = repositorio.findByIdiomasContainsIgnoreCase(idioma);
         libros.forEach(l -> System.out.println(l.getTitulo()));
     }
 }

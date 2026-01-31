@@ -15,10 +15,11 @@ public class Libro {
     @Column(unique = true)
     private Integer identificador;
     private String titulo;
+    @ElementCollection(fetch = FetchType.EAGER)
     private List<String> idiomas = new ArrayList<>();
-    @ElementCollection
-    private List<String> temas;
-    @ManyToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.EAGER)
+    private List<String> temas = new ArrayList<>();
+    @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "libro-autor",
             joinColumns = @JoinColumn(name = "libro_id"),
@@ -29,12 +30,17 @@ public class Libro {
     public Libro() {}
 
     public Libro(DatosLibro datosLibro) {
-        this.titulo = datosLibro.titulo();
-        this.temas = datosLibro.temas();
-        this.autores = datosLibro.autores().stream()
+        this.identificador = datosLibro != null ? datosLibro.identificador() : null;
+        this.titulo = datosLibro != null ? datosLibro.titulo() : null;
+        var idiomasApi = (datosLibro != null && datosLibro.idiomas() != null) ? datosLibro.idiomas() : List.<String>of();
+        this.idiomas = new ArrayList<>(idiomasApi);
+
+        var temasApi = (datosLibro != null && datosLibro.temas() != null) ? datosLibro.temas() : List.<String>of();
+        this.temas = new ArrayList<>(temasApi);
+        var autoresApi = (datosLibro != null && datosLibro.autores() != null) ? datosLibro.autores() : List.<DatosAutor>of();
+        this.autores = autoresApi.stream()
                 .map(Autor::new)
                 .collect(Collectors.toList());
-        this.identificador = datosLibro.identificador();
     }
 
     public Long getId() {
@@ -61,6 +67,14 @@ public class Libro {
         this.titulo = titulo;
     }
 
+    public List<String> getIdiomas() {
+        return idiomas;
+    }
+
+    public void setIdiomas(List<String> idiomas) {
+        this.idiomas = idiomas;
+    }
+
     public List<Autor> getAutores() {
         return autores;
     }
@@ -75,6 +89,16 @@ public class Libro {
 
     public void setTemas(List<String> temas) {
         this.temas = temas;
+    }
+
+    @Override
+    public String toString() {
+        String autoresNombres = autores.stream()
+                .map(Autor::getNombre)
+                .collect(Collectors.joining(", "));
+        return "Título: " + titulo +
+               "\nAutor(es): " + autoresNombres +
+               "\nIdioma(s): " + String.join(", ", idiomas);
     }
 
 }
